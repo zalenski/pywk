@@ -21,8 +21,8 @@ import re
 def catch(func):
     try:
         return func()
-    except Exception, e:
-        print >> sys.stderr, str(e)
+    except Exception as e:
+        print(str(e), file=sys.stderr)
     return None
 
 def pattern_expand(body):
@@ -31,7 +31,7 @@ def pattern_expand(body):
     try:
         compile(body, '<pywk-syntax-check>', 'exec')
         return body
-    except SyntaxError, e:
+    except SyntaxError as e:
         pass
     #PAT = re.compile(r'([^{]*){([^}]+)}(.*)', re.S)
     def find_group(s): # match braces
@@ -69,8 +69,8 @@ def pattern_expand(body):
             ret += "if " + inv + pat + ":\n" + block + '\n'
     # debug feature
     if ret.endswith('?'):
-        print 'Expanded body:'
-        print ret[:-1]
+        print('Expanded body:')
+        print(ret[:-1])
         sys.exit(1)
     return ret
 
@@ -97,7 +97,7 @@ class Splitter(collections.defaultdict):
                         return ''
                 elif n == 0:
                     return self.parts
-            except ValueError, e:
+            except ValueError as e:
                 if key == '_NF':
                     return self.parts[-1]
         if key == 'NF':
@@ -112,12 +112,12 @@ def main():
     elif len(sys.argv) == 4:
         pre, body, post = sys.argv[1], sys.argv[2], sys.argv[3]
     else:
-        print >> sys.stderr, 'usage:'
-        print >> sys.stderr, '    %s PRE BODY POST' % (sys.argv[0],)
-        print >> sys.stderr, '    %s BODY' % (sys.argv[0],)
-        print >> sys.stderr, '    %s -h | --help' % (sys.argv[0],)
+        print('usage:', file=sys.stderr)
+        print('    %s PRE BODY POST' % (sys.argv[0],), file=sys.stderr)
+        print('    %s BODY' % (sys.argv[0],), file=sys.stderr)
+        print('    %s -h | --help' % (sys.argv[0],), file=sys.stderr)
         if help:
-            print >> sys.stderr, '''
+            print('''
 BODY is executed with the variable 'line' bound to each input line.
 
 The following awk-like variables are available:
@@ -134,17 +134,17 @@ Append a '?' to the body to see the expansion for debugging.
 
 Examples:
   # print line number, number of :-separated fields, and the first and last one:
-  pywk 'FS=":"' 'print NR, FS, _1, _FS' ''
+  pywk 'FS=":"' 'print(NR, FS, _1, _FS)' ''
   # print the 1st, and 3rd to 7th field:
   pywk 'p(_1, *_[3:8])'
   # reverse every other line
-  pywk 'if NR % 2: print line;;else: print "".join(reversed(line))'
+  pywk 'if NR % 2: print(line);;else: print("".join(reversed(line)))'
   # print lines missing x or with more x:s than y:s
   pywk '! /x/ { p(line) }  line.count("x") > line.count("y") { p(line) }'
-'''
+''', file=sys.stderr)
         sys.exit(1)
     # Replace ;; with newlines to simplify writing complex statements
-    pre, body, post = [expr.replace(';;', '\n') for expr in pre, body, post]
+    pre, body, post = [expr.replace(';;', '\n') for expr in (pre, body, post)]
     # Support awk-like pattern matching blocks
     body = pattern_expand(body)
 
@@ -154,10 +154,10 @@ Examples:
     OFS = ' '
     # Utility print function
     def p(*args):
-        print splitter['OFS'].join(map(str, args))
+        print(splitter['OFS'].join(map(str, args)))
     splitter = Splitter(locals())
 
-    exec pre in globals(), splitter
+    exec(pre, globals(), splitter)
 
     body_code = compile(body, '<pywk>', 'exec')
 
@@ -165,11 +165,11 @@ Examples:
         splitter['NR'] += 1
         splitter['line'] = line.rstrip('\n')
         try:
-            exec body_code in globals(), splitter
-        except Exception, e:
-            print >> sys.stderr, str(e)
+            exec(body_code, globals(), splitter)
+        except Exception as e:
+            print(str(e), file=sys.stderr)
         splitter.parts = None
-    exec post in globals(), splitter
+    exec(post, globals(), splitter)
 
 if __name__ == '__main__':
     main()
